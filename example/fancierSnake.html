@@ -11,6 +11,8 @@
     --snake-b: #4ea8ff;
     --food: #ff5577;
     --food-glow: #ff88aa;
+    --obstacle: #3a4565;
+    --obstacle-edge: #5a6890;
     --text: #e6ecff;
   }
   body {
@@ -88,8 +90,9 @@
   const BASE_MS = 140;
   const MIN_MS = 55;
   const SPEEDUP_PER_FOOD = 0.045;
+  const OBSTACLE_COUNT = 8;
 
-  let snake, dir, pendingDir, food, score, dead, lastTick, tickInterval, raf;
+  let snake, dir, pendingDir, food, obstacles, score, dead, lastTick, tickInterval, raf;
 
   function reset() {
     snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
@@ -97,6 +100,7 @@
     pendingDir = dir;
     score = 0;
     dead = false;
+    placeObstacles();
     placeFood();
     tickInterval = BASE_MS;
     lastTick = performance.now();
@@ -105,10 +109,26 @@
     raf = requestAnimationFrame(loop);
   }
 
+  function placeObstacles() {
+    obstacles = [];
+    const startZone = (x, y) => y === 10 && x >= 5 && x <= 12;
+    let attempts = 0;
+    while (obstacles.length < OBSTACLE_COUNT && attempts < 500) {
+      attempts++;
+      const o = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+      if (startZone(o.x, o.y)) continue;
+      if (obstacles.some(p => p.x === o.x && p.y === o.y)) continue;
+      obstacles.push(o);
+    }
+  }
+
   function placeFood() {
     while (true) {
       const f = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
-      if (!snake.some(s => s.x === f.x && s.y === f.y)) { food = f; return; }
+      if (snake.some(s => s.x === f.x && s.y === f.y)) continue;
+      if (obstacles.some(o => o.x === f.x && o.y === f.y)) continue;
+      food = f;
+      return;
     }
   }
 
@@ -121,7 +141,8 @@
     dir = pendingDir;
     const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
     if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS ||
-        snake.some(s => s.x === head.x && s.y === head.y)) {
+        snake.some(s => s.x === head.x && s.y === head.y) ||
+        obstacles.some(o => o.x === head.x && o.y === head.y)) {
       dead = true;
       return;
     }
@@ -171,6 +192,15 @@
     ctx.fillStyle = "#0b0f1a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     drawGrid();
+
+    obstacles.forEach(o => {
+      ctx.fillStyle = "#3a4565";
+      roundRect(ctx, o.x * CELL + 2, o.y * CELL + 2, CELL - 4, CELL - 4, 3);
+      ctx.fill();
+      ctx.strokeStyle = "#5a6890";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
 
     ctx.save();
     ctx.shadowColor = "#ff88aa";
