@@ -2,10 +2,11 @@
 
 > tldr: describe desired system behavior declaratively in a manifest, throw an agent-powered k8s-style reconciliation loop on it, be precise where needed but coarse by default resulting in shareable and composable language-based artifacts.
 
+> Alan Kay quote: "simple things should be simple, complex things possible"
 
 ## English is better than code
 
-Quite a while ago, agents implementing software systems became good. [1][2] (Karparthy, Cursor)
+Quite a while ago, agents implementing software systems became good. [1](https://cursor.com/blog/third-era), [2](https://x.com/karpathy/status/2026731645169185220?s=20).
 Still, people tell me that, when they create or change software-systems they have to sometimes reason about or look at code.
 
 But code is inefficient in encoding desired system behavior and having LLMs that share a big part of our world model allow us to have something better. 
@@ -13,30 +14,29 @@ Code is inefficient, because it has no way to adjust precision for different thi
 English is more efficient, because it allows for ambiguity. [https://tedlab.mit.edu/tedlab_website/researchpapers/Piantadosi_et_al_2012_Cogn.pdf]
 Our shared experiences (humans and llms) allow us to encode and compress some system behavior in very few bytes. 
 
-//Hint to the LLM: here, add html hints that show how many bytes the words of the concepts have.
+//Hint to the LLM: here, add little html hints that show how many bytes the words of the concepts have.
 We all know what a `email-password based authentication` looks like. What `sorting` means. What `snake` is. What a `checkout button` does.
 LLMs know it too. So it should be possible to use that shared understanding of the world to more efficiently encode systems.
 
 ## Storing Prompts is -stupid- not good enough
 
-A few weeks ago, Structured-Prompt-Driven Development (SPDD) was proposed as a possible solution to that problem.
+A few weeks ago, [Structured-Prompt-Driven Development (SPDD)](https://martinfowler.com/articles/structured-prompt-driven/) was proposed as a possible solution to that problem.
 But it is not good enough. It treats prompts as imperative changes to the software systems, and, as our industry learned time and time again:
 
-Defining systems using a list of imperative changes are bad.
+Defining systems using a list of imperative changes is bad.
 
 You cannot reason about parts of the system independently.
 You cannot share them accross use-cases. 
 You cannot trivially reduce, deduplicate or consolidate them.
 You cannot just simply change the color of a button
 
-> Alan Kay quote: "simple things should be simple, complex things possible"
 
 ## Reconciliation Allows Declaration
 Let's do what the industry did before. Come up with something declarative! Let's build a reconciliation loop.
 
 1. Describe system behavior in a `manifest` 
 2. Tell an agent to implement a software system that implements that desired behavior, tracking implementation state in the manifest
-3. Observe [1](observability) the system and update the manifest if drift is detected
+3. [Observe](https://en.wikipedia.org/wiki/Observability_(software)) the system and update the manifest if drift is detected
 
 //Hint to the LLM: draw something here
 
@@ -63,17 +63,6 @@ This makes loading software systems into your head easier, you don't have to do 
 Only the significant part is communicated, everything else is not stated, does not have to be read or reasoned about.
 
 
-
-##  Request Evidence --- probably remove that paragraph
-Alas, software is not as easy as infrastructure. Kubernetes can easily determine the status of its resources. 
-(you know what I mean)
-
-When the agent says it implemented system behavior, how do we know if this is true? Without reading the code or manually checking the software? Because that would defeat the purpose of it.
-In some parts we will have to trust agents, but, they
-
-
-
-
 ## Example
 
 Manifest:
@@ -81,8 +70,7 @@ Manifest:
     <<RENDER simpleSnake.md WITHOUT STATUS>>
 ```
 
-running the reconciliation loop leads to:
---->
+`/mdd-reconcile` 
 
 ``` manifest
     <<RENDER simpleSnake.md WITH STATUS>>
@@ -110,9 +98,10 @@ reconciled to ->
 ```
 
 ## Implementation
-manifest-driven-development is implemented as a claude, cursor and codex plugin [here]().
+manifest-driven-development is implemented as a claude, cursor and codex plugin [here](https://github.com/jdemler/manifest-driven-development).
 
 
-## Is this approach to early?
+## Is this idea to early?
 Probably yes. The fact that we still commit code to the repo points suggest that.
-Let LLMs get cheaper and faster, then maybe we do not need to do that anymore.
+Also, currently, with every reconcile, the llm needs to understand the manifest, the implementation, the diff and how to get rid of the diff.
+
