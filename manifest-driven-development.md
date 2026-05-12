@@ -7,10 +7,10 @@
 ## English is better than code
 
 Quite a while ago, agents implementing software systems became good. [1](https://cursor.com/blog/third-era), [2](https://x.com/karpathy/status/2026731645169185220?s=20).
-Still, people tell me that, when they create or change software-systems they have to sometimes reason about or look at code.
+And yet, when people create or change software, they sometimes end up reading and reasoning about code.
 
-But code is inefficient in encoding desired system behavior and having LLMs that share a big part of our world model allow us to have something better. 
-Code is inefficient, because it has no way to adjust precision for different things. Code is precise. Always.
+But code is inefficient to encode desired system behavior. Having LLMs that share a big part of our world model allow us to have something better. 
+Code is inefficient because it has no way to adjust precision for different things. Code is precise. Always.
 English is more efficient, because it allows for ambiguity. [https://tedlab.mit.edu/tedlab_website/researchpapers/Piantadosi_et_al_2012_Cogn.pdf]
 Our shared experiences (humans and llms) allow us to encode and compress some system behavior in very few bytes. 
 
@@ -18,17 +18,17 @@ Our shared experiences (humans and llms) allow us to encode and compress some sy
 We all know what a `email-password based authentication` looks like. What `sorting` means. What `snake` is. What a `checkout button` does.
 LLMs know it too. So it should be possible to use that shared understanding of the world to more efficiently encode systems.
 
-## Storing Prompts is -stupid- not good enough
+## Storing Prompts is ~~stupid~~ not good enough
 
 A few weeks ago, [Structured-Prompt-Driven Development (SPDD)](https://martinfowler.com/articles/structured-prompt-driven/) was proposed as a possible solution to that problem.
-But it is not good enough. It treats prompts as imperative changes to the software systems, and, as our industry learned time and time again:
+But it is not good enough. It treats prompts as imperative changes to the software systems, and, as our industry learned time and time again.
 
 Defining systems using a list of imperative changes is bad.
 
 You cannot reason about parts of the system independently.
-You cannot share them accross use-cases. 
+You cannot share them across use-cases. 
 You cannot trivially reduce, deduplicate or consolidate them.
-You cannot just simply change the color of a button
+You cannot just simply change the color of a button.
 
 
 ## Reconciliation Allows Declaration
@@ -50,11 +50,11 @@ Then, following things can happen:
 2. I observe unexpected, wanted system behavior. 
 3. I observe unexpected, unwanted system behavior. (a bug)
 
-In all three cases, I can either manually edit the manifest or do it with the help of an agent, update the status of that part of the manifest and run the reconciliation.
+In all three cases, I can either manually or with the help of an agent edit the manifest, update the status of that part of the manifest and run the reconciliation.
 
 ## Declaration Allows Composition Allows Complexity
 Now we have composable, shareable and individually valid descriptions of software behavior.
-Using language instead of code, we can aim for a 10x compression factor for simple usescases.
+Using language instead of code, we can aim for a 10x compression factor for simple use cases.
 
 But, we can also choose to be very precise if we need to be. We can give the agents constraints, we can provide them with implementations of algorithms, we can even tell them what programming language to use, or tell them what color the button should have.
 
@@ -80,8 +80,8 @@ Implementation:
     <<Embed the simple snake game>>
 ```
 
-
--> I want it to be more shiny, to have obstacles and fruit and for the speed to increase with the length of the snake
+User:
+`/mdd-change-intent I want it to be more shiny, to have obstacles and fruit and for the speed to increase with the length of the snake`
 
 resulting in
 Manifest:
@@ -94,14 +94,9 @@ reconciled to ->
 ```
 
 ``` 
-    <<EMbed the fancy snake game>>
+    <<Embed the fancy snake game>>
 ```
 
-## Implementation
-manifest-driven-development is implemented as a claude, cursor and codex plugin [here](https://github.com/jdemler/manifest-driven-development).
-
-
-## Is this idea to early?
-Probably yes. The fact that we still commit code to the repo points suggest that.
-Also, currently, with every reconcile, the llm needs to understand the manifest, the implementation, the diff and how to get rid of the diff.
+## Try it
+manifest-driven-development is implemented as a Claude, Cursor and Codex plugin [here](https://github.com/jdemler/manifest-driven-development).
 
