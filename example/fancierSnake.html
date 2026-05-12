@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Fancier Snake</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --grid: #131a2c;
+    --snake-a: #6ef0c8;
+    --snake-b: #4ea8ff;
+    --food: #ff5577;
+    --food-glow: #ff88aa;
+    --text: #e6ecff;
+  }
+  body {
+    font-family: system-ui, sans-serif;
+    background: radial-gradient(circle at 30% 20%, #1a2240, #05070d 70%);
+    color: var(--text);
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  .frame {
+    padding: 14px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(110,240,200,0.25), rgba(78,168,255,0.25));
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  canvas {
+    background: var(--bg);
+    border-radius: 12px;
+    display: block;
+    touch-action: none;
+  }
+  .hud {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #b8c4e8;
+  }
+  .hud strong { color: var(--text); font-weight: 600; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 999px;
+    padding: 6px 16px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button:hover { background: rgba(255,255,255,0.16); }
+  .hint { font-size: 12px; color: #7a86ac; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <canvas id="board" width="400" height="400"></canvas>
+  </div>
+  <div class="hud">
+    <span>Score <strong id="score">0</strong></span>
+    <span>Speed <strong id="speed">1.0×</strong></span>
+    <button id="restart">Restart</button>
+  </div>
+  <div class="hint">Arrow keys / WASD &middot; swipe on touch</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.getElementById("score");
+  const speedEl = document.getElementById("speed");
+  const restartBtn = document.getElementById("restart");
+
+  const CELL = 20;
+  const COLS = canvas.width / CELL;
+  const ROWS = canvas.height / CELL;
+  const BASE_MS = 140;
+  const MIN_MS = 55;
+  const SPEEDUP_PER_FOOD = 0.045;
+
+  let snake, dir, pendingDir, food, score, dead, lastTick, tickInterval, raf;
+
+  function reset() {
+    snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
+    dir = { x: 1, y: 0 };
+    pendingDir = dir;
+    score = 0;
+    dead = false;
+    placeFood();
+    tickInterval = BASE_MS;
+    lastTick = performance.now();
+    updateHud();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  }
+
+  function placeFood() {
+    while (true) {
+      const f = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+      if (!snake.some(s => s.x === f.x && s.y === f.y)) { food = f; return; }
+    }
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    speedEl.textContent = (BASE_MS / tickInterval).toFixed(2) + "×";
+  }
+
+  function step() {
+    dir = pendingDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS ||
+        snake.some(s => s.x === head.x && s.y === head.y)) {
+      dead = true;
+      return;
+    }
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += 1;
+      tickInterval = Math.max(MIN_MS, tickInterval * (1 - SPEEDUP_PER_FOOD));
+      placeFood();
+      updateHud();
+    } else {
+      snake.pop();
+    }
+  }
+
+  function loop(now) {
+    if (!dead) {
+      while (now - lastTick >= tickInterval) {
+        step();
+        lastTick += tickInterval;
+        if (dead) break;
+      }
+    }
+    draw();
+    if (!dead) raf = requestAnimationFrame(loop);
+    else drawGameOver();
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = "var(--grid)";
+    ctx.strokeStyle = "#131a2c";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= COLS; x++) {
+      ctx.beginPath();
+      ctx.moveTo(x * CELL + 0.5, 0);
+      ctx.lineTo(x * CELL + 0.5, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= ROWS; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * CELL + 0.5);
+      ctx.lineTo(canvas.width, y * CELL + 0.5);
+      ctx.stroke();
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = "#0b0f1a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+
+    ctx.save();
+    ctx.shadowColor = "#ff88aa";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "#ff5577";
+    const fx = food.x * CELL + CELL / 2;
+    const fy = food.y * CELL + CELL / 2;
+    ctx.beginPath();
+    ctx.arc(fx, fy, CELL * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const len = snake.length;
+    snake.forEach((s, i) => {
+      const t = len === 1 ? 0 : i / (len - 1);
+      const r = Math.round(0x6e + t * (0x4e - 0x6e));
+      const g = Math.round(0xf0 + t * (0xa8 - 0xf0));
+      const b = Math.round(0xc8 + t * (0xff - 0xc8));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      const pad = i === 0 ? 1 : 2;
+      const radius = i === 0 ? 6 : 4;
+      roundRect(ctx, s.x * CELL + pad, s.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, radius);
+      ctx.fill();
+    });
+
+    const head = snake[0];
+    ctx.fillStyle = "#0b0f1a";
+    const eyeOffset = CELL * 0.28;
+    const eyeR = CELL * 0.09;
+    const cx = head.x * CELL + CELL / 2;
+    const cy = head.y * CELL + CELL / 2;
+    const ex = cx + dir.x * eyeOffset;
+    const ey = cy + dir.y * eyeOffset;
+    const perp = { x: -dir.y, y: dir.x };
+    ctx.beginPath();
+    ctx.arc(ex + perp.x * eyeOffset * 0.6, ey + perp.y * eyeOffset * 0.6, eyeR, 0, Math.PI * 2);
+    ctx.arc(ex - perp.x * eyeOffset * 0.6, ey - perp.y * eyeOffset * 0.6, eyeR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawGameOver() {
+    ctx.fillStyle = "rgba(5,7,13,0.7)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e6ecff";
+    ctx.textAlign = "center";
+    ctx.font = "600 28px system-ui, sans-serif";
+    ctx.fillText("Game over", canvas.width / 2, canvas.height / 2 - 8);
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillStyle = "#b8c4e8";
+    ctx.fillText("Score " + score + " · Speed " + (BASE_MS / tickInterval).toFixed(2) + "×",
+                 canvas.width / 2, canvas.height / 2 + 18);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function setDir(next) {
+    if (next.x === -dir.x && next.y === -dir.y) return;
+    pendingDir = next;
+  }
+
+  document.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    const map = {
+      arrowup: { x: 0, y: -1 }, w: { x: 0, y: -1 },
+      arrowdown: { x: 0, y: 1 }, s: { x: 0, y: 1 },
+      arrowleft: { x: -1, y: 0 }, a: { x: -1, y: 0 },
+      arrowright: { x: 1, y: 0 }, d: { x: 1, y: 0 },
+    };
+    if (map[k]) { setDir(map[k]); e.preventDefault(); }
+  });
+
+  let touchStart = null;
+  canvas.addEventListener("touchstart", e => {
+    const t = e.changedTouches[0];
+    touchStart = { x: t.clientX, y: t.clientY };
+    e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener("touchend", e => {
+    if (!touchStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x;
+    const dy = t.clientY - touchStart.y;
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    if (Math.abs(dx) > Math.abs(dy)) setDir({ x: dx > 0 ? 1 : -1, y: 0 });
+    else setDir({ x: 0, y: dy > 0 ? 1 : -1 });
+    touchStart = null;
+    e.preventDefault();
+  }, { passive: false });
+
+  restartBtn.addEventListener("click", reset);
+  reset();
+})();
+</script>
+</body>
+</html>
