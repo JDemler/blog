@@ -3,10 +3,10 @@ type: system-intent
 title: Blog Post
 status:
     implementation:
-        status: drift
+        status: implemented
         evidence:
             - ../index.html
-            - ../DESIGN.md
+            - ./DESIGN.md
 ---
 
 Create a html-based blogpost (content in ../manifest-driven-development.md, examples in /example.)

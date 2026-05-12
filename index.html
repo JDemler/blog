@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manifest-Driven Development</title>
+<meta name="description" content="Describe desired system behavior declaratively in a manifest; let an agent-powered reconciliation loop keep the implementation in sync.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700&family=Source+Serif+4:ital,wght@0,400;0,500;1,400&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface: #f8f9ff;
+    --surface-container-low: #eff4ff;
+    --surface-container: #e5eeff;
+    --surface-container-high: #dce9ff;
+    --on-surface: #0b1c30;
+    --on-surface-variant: #45474c;
+    --outline: #75777d;
+    --outline-variant: #c5c6cd;
+    --primary: #091426;
+    --primary-container: #1e293b;
+    --on-primary: #ffffff;
+    --secondary: #006c49;
+    --secondary-tint: rgba(0, 108, 73, 0.10);
+    --secondary-tint-strong: rgba(0, 108, 73, 0.18);
+    --secondary-container: #6cf8bb;
+    --tertiary-accent: #ffb95f;
+    --background: #f8f9ff;
+    --code-bg: #0f172a;
+    --code-fg: #e2e8f0;
+    --code-comment: #94a3b8;
+    --code-key: #ffb95f;
+    --code-string: #6cf8bb;
+    --shadow-soft: 0 4px 12px rgba(11, 28, 48, 0.05);
+    --container-max: 720px;
+    --gutter: 1.5rem;
+    --baseline: 8px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--on-surface);
+    font-family: "Source Serif 4", Georgia, serif;
+    font-size: 18px;
+    line-height: 28px;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Subtle "architecture as art" backdrop */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background-image: radial-gradient(circle at 1px 1px, rgba(11, 28, 48, 0.06) 1px, transparent 0);
+    background-size: 32px 32px;
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 55%);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 55%);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: "Hanken Grotesk", system-ui, sans-serif;
+    color: var(--primary);
+    letter-spacing: -0.01em;
+    margin: 3rem 0 1rem;
+    font-weight: 600;
+  }
+  h1 {
+    font-size: 48px;
+    line-height: 56px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+  }
+  h2 { font-size: 30px; line-height: 38px; }
+  h3 { font-size: 24px; line-height: 32px; }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 32px; line-height: 40px; letter-spacing: -0.02em; }
+    h2 { font-size: 26px; line-height: 32px; }
+    h3 { font-size: 22px; line-height: 28px; }
+    body { font-size: 17px; line-height: 27px; }
+  }
+
+  p { margin: 0 0 1.25rem; }
+
+  a {
+    color: var(--secondary);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  a:hover { background: var(--secondary-tint-strong); color: var(--primary); }
+
+  code {
+    font-family: Geist, "JetBrains Mono", ui-monospace, monospace;
+    font-size: 0.92em;
+    background: rgba(11, 28, 48, 0.06);
+    padding: 1px 6px;
+    border-radius: 0.25rem;
+    color: var(--primary);
+  }
+
+  pre {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 1.25rem 1.25rem;
+    border-radius: 0.5rem;
+    overflow-x: auto;
+    font-family: Geist, "JetBrains Mono", ui-monospace, monospace;
+    font-size: 14px;
+    line-height: 24px;
+    box-shadow: var(--shadow-soft);
+    border: 1px solid #1e293b;
+    margin: 1.25rem 0 1.75rem;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: 14px; }
+  pre .k { color: var(--code-key); }
+  pre .s { color: var(--code-string); }
+  pre .c { color: var(--code-comment); font-style: italic; }
+  pre .d { color: var(--code-comment); }
+
+  blockquote {
+    margin: 0 0 1.5rem;
+    padding: 0.75rem 1.25rem;
+    border-left: 4px solid var(--secondary);
+    background: var(--secondary-tint);
+    border-radius: 0 0.5rem 0.5rem 0;
+    color: var(--on-surface-variant);
+    font-family: "Source Serif 4", Georgia, serif;
+    font-style: italic;
+    font-size: 17px;
+    line-height: 27px;
+  }
+  blockquote p:last-child { margin-bottom: 0; }
+  blockquote strong { color: var(--primary); font-style: normal; }
+
+  ol, ul { padding-left: 1.5rem; margin: 0 0 1.25rem; }
+  ol li, ul li { margin-bottom: 0.5rem; }
+  ol li::marker { color: var(--secondary); font-family: Geist, sans-serif; font-weight: 600; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--outline-variant);
+    margin: 3rem 0;
+  }
+
+  /* Layout */
+  .page {
+    display: grid;
+    grid-template-columns: 1fr;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 3rem var(--gutter) 6rem;
+    gap: 2rem;
+  }
+  @media (min-width: 1024px) {
+    .page {
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 5rem;
+      padding-top: 4rem;
+    }
+  }
+
+  article { max-width: var(--container-max); min-width: 0; }
+
+  /* Header */
+  .eyebrow {
+    font-family: Geist, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--secondary);
+    margin-bottom: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 24px;
+    height: 1px;
+    background: var(--secondary);
+    display: inline-block;
+  }
+  .meta {
+    font-family: Geist, system-ui, sans-serif;
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    margin: 1rem 0 2.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    align-items: center;
+  }
+  .meta .dot { width: 4px; height: 4px; border-radius: 999px; background: var(--outline); display: inline-block; }
+
+  /* TOC */
+  .toc {
+    font-family: Geist, system-ui, sans-serif;
+  }
+  @media (min-width: 1024px) {
+    .toc {
+      position: sticky;
+      top: 2.5rem;
+      align-self: start;
+      max-height: calc(100vh - 5rem);
+      overflow-y: auto;
+      padding-right: 0.5rem;
+    }
+  }
+  .toc-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+    margin: 0 0 0.75rem;
+  }
+  .toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: toc;
+  }
+  .toc li { padding: 0; counter-increment: toc; margin: 0; }
+  .toc a {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: 0.5rem;
+    padding: 6px 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--on-surface);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    padding-left: 12px;
+    margin-left: -14px;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+  .toc a::before {
+    content: counter(toc, decimal-leading-zero);
+    color: var(--outline);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  .toc a:hover { color: var(--secondary); background: transparent; }
+  .toc a.active {
+    color: var(--secondary);
+    font-weight: 500;
+    border-left-color: var(--secondary);
+  }
+  .toc a.active::before { color: var(--secondary); }
+
+  @media (max-width: 1023px) {
+    .toc {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+    }
+    .toc details > summary {
+      cursor: pointer;
+      list-style: none;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toc details > summary::-webkit-details-marker { display: none; }
+    .toc details > summary::after {
+      content: "+";
+      font-family: Geist, monospace;
+      font-size: 16px;
+      color: var(--outline);
+      transition: transform 150ms ease;
+    }
+    .toc details[open] > summary::after { content: "−"; }
+    .toc details[open] ol { margin-top: 0.75rem; }
+  }
+
+  /* Byte-hint inline badge */
+  .byte {
+    font-family: Geist, monospace;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--secondary);
+    background: var(--secondary-tint);
+    padding: 1px 6px;
+    border-radius: 999px;
+    vertical-align: super;
+    margin-left: 2px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* Diagram card */
+  .diagram {
+    background: var(--surface-container-low);
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.5rem;
+    padding: 1.25rem 1.25rem 1rem;
+    margin: 1.5rem 0 2rem;
+    box-shadow: var(--shadow-soft);
+  }
+  .diagram svg { display: block; width: 100%; height: auto; }
+  .diagram .caption {
+    font-family: Geist, sans-serif;
+    font-size: 12px;
+    color: var(--on-surface-variant);
+    text-align: center;
+    margin-top: 0.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  /* Embed (snake iframe) */
+  .embed {
+    margin: 1.25rem 0 1.75rem;
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: #111;
+    box-shadow: var(--shadow-soft);
+  }
+  .embed-label {
+    font-family: Geist, sans-serif;
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    padding: 0.5rem 0.875rem;
+    background: var(--surface-container);
+    border-bottom: 1px solid var(--outline-variant);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .embed-label::before {
+    content: "";
+    width: 8px; height: 8px; border-radius: 999px;
+    background: var(--secondary);
+  }
+  .embed iframe {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: #111;
+  }
+
+  /* Callout (not currently used for warnings, kept for future) */
+  .callout {
+    background: var(--secondary-tint);
+    border-left: 4px solid var(--secondary);
+    padding: 1rem 1.25rem;
+    border-radius: 0 0.5rem 0.5rem 0;
+    margin: 1.5rem 0;
+    font-family: Geist, sans-serif;
+    font-size: 14px;
+    color: var(--on-surface-variant);
+  }
+
+  /* Manifest-block label above code */
+  .codeblock-label {
+    font-family: Geist, sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+    margin: 1rem 0 -0.5rem;
+  }
+
+  section { scroll-margin-top: 2rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav class="toc" aria-label="Table of contents">
+    <details open>
+      <summary>Contents</summary>
+      <p class="toc-title" aria-hidden="true" style="display:none">Contents</p>
+      <ol>
+        <li><a href="#english">English is better than code</a></li>
+        <li><a href="#prompts">Storing prompts is not good enough</a></li>
+        <li><a href="#reconciliation">Reconciliation allows declaration</a></li>
+        <li><a href="#composition">Declaration allows composition</a></li>
+        <li><a href="#example">Example</a></li>
+        <li><a href="#try-it">Try it</a></li>
+      </ol>
+    </details>
+  </nav>
+
+  <article>
+    <header>
+      <div class="eyebrow">Engineering Deep-Dive</div>
+      <h1>Manifest-Driven Development</h1>
+      <div class="meta">
+        <span>Jakob Demler</span>
+        <span class="dot"></span>
+        <span>May 2026</span>
+        <span class="dot"></span>
+        <span>~6 min read</span>
+      </div>
+
+      <blockquote>
+        <p><strong>tldr:</strong> describe desired system behavior declaratively in a manifest, throw an agent-powered k8s-style reconciliation loop on it, be precise where needed but coarse by default — resulting in shareable and composable language-based artifacts.</p>
+      </blockquote>
+
+      <blockquote>
+        <p>Alan Kay: "simple things should be simple, complex things possible"</p>
+      </blockquote>
+    </header>
+
+    <section id="english">
+      <h2>English is better than code</h2>
+      <p>
+        Quite a while ago, agents implementing software systems became good. <a href="https://cursor.com/blog/third-era">[1]</a>, <a href="https://x.com/karpathy/status/2026731645169185220?s=20">[2]</a>.<br>
+        And yet, when people create or change software, they sometimes end up reading and reasoning about code.
+      </p>
+      <p>
+        But code is inefficient to encode desired system behavior. Having LLMs that share a big part of our world model allows us to have something better.<br>
+        Code is inefficient because it has no way to adjust precision for different things. Code is precise. Always.<br>
+        English is more efficient, because it allows for ambiguity. <a href="https://tedlab.mit.edu/tedlab_website/researchpapers/Piantadosi_et_al_2012_Cogn.pdf">[3]</a><br>
+        Our shared experiences (humans and LLMs) allow us to encode and compress some system behavior in very few bytes.
+      </p>
+      <p>
+        We all know what <code>email-password based authentication</code><span class="byte" title="35 bytes in UTF-8">35&nbsp;B</span> looks like. What <code>sorting</code><span class="byte" title="7 bytes in UTF-8">7&nbsp;B</span> means. What <code>snake</code><span class="byte" title="5 bytes in UTF-8">5&nbsp;B</span> is. What a <code>checkout button</code><span class="byte" title="15 bytes in UTF-8">15&nbsp;B</span> does.<br>
+        LLMs know it too. So it should be possible to use that shared understanding of the world to more efficiently encode systems.
+      </p>
+    </section>
+
+    <section id="prompts">
+      <h2>Storing prompts is <s>stupid</s> not good enough</h2>
+      <p>
+        A few weeks ago, <a href="https://martinfowler.com/articles/structured-prompt-driven/">Structured-Prompt-Driven Development (SPDD)</a> was proposed as a possible solution to that problem.<br>
+        But it is not good enough. It treats prompts as imperative changes to the software systems, and, as our industry learned time and time again:
+      </p>
+      <p><strong>Defining systems using a list of imperative changes is bad.</strong></p>
+      <p>
+        You cannot reason about parts of the system independently.<br>
+        You cannot share them across use-cases.<br>
+        You cannot trivially reduce, deduplicate or consolidate them.<br>
+        You cannot just simply change the color of a button.
+      </p>
+    </section>
+
+    <section id="reconciliation">
+      <h2>Reconciliation allows declaration</h2>
+      <p>Let's do what the industry did before. Come up with something declarative. Let's build a reconciliation loop.</p>
+      <ol>
+        <li>Describe system behavior in a <code>manifest</code>.</li>
+        <li>Tell an agent to implement a software system that realizes that desired behavior, tracking implementation state in the manifest.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Observability_(software)">Observe</a> the system and update the manifest if drift is detected.</li>
+      </ol>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reconciliation loop: a manifest describes desired behavior, an agent reconciles it into an implementation, and observation feeds drift back into the manifest.">
+          <defs>
+            <marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#091426"/>
+            </marker>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#006c49"/>
+            </marker>
+          </defs>
+          <g font-family="Geist, system-ui, sans-serif" font-size="13">
+            <!-- Manifest -->
+            <rect x="30" y="80" width="170" height="80" rx="6" fill="#ffffff" stroke="#091426" stroke-width="1.5"/>
+            <text x="115" y="116" text-anchor="middle" fill="#091426" font-weight="600">Manifest</text>
+            <text x="115" y="138" text-anchor="middle" fill="#45474c" font-size="12">desired behavior</text>
+
+            <!-- Agent -->
+            <rect x="235" y="30" width="170" height="60" rx="6" fill="#e5eeff" stroke="#091426" stroke-width="1.5"/>
+            <text x="320" y="58" text-anchor="middle" fill="#091426" font-weight="600">Agent</text>
+            <text x="320" y="76" text-anchor="middle" fill="#45474c" font-size="12">reconciles</text>
+
+            <!-- Implementation -->
+            <rect x="440" y="80" width="170" height="80" rx="6" fill="#ffffff" stroke="#091426" stroke-width="1.5"/>
+            <text x="525" y="116" text-anchor="middle" fill="#091426" font-weight="600">Implementation</text>
+            <text x="525" y="138" text-anchor="middle" fill="#45474c" font-size="12">code &amp; artifacts</text>
+
+            <!-- Observe -->
+            <rect x="235" y="160" width="170" height="50" rx="6" fill="#6cf8bb" stroke="#006c49" stroke-width="1.5"/>
+            <text x="320" y="190" text-anchor="middle" fill="#00321f" font-weight="600">Observe</text>
+
+            <!-- Arrows: manifest → agent → implementation -->
+            <path d="M200 110 C 218 90, 230 75, 240 65" fill="none" stroke="#091426" stroke-width="1.5" marker-end="url(#arr-d)"/>
+            <path d="M400 65 C 412 75, 422 90, 440 110" fill="none" stroke="#091426" stroke-width="1.5" marker-end="url(#arr-d)"/>
+            <!-- Arrows: implementation → observe → manifest -->
+            <path d="M440 130 C 422 165, 410 178, 400 185" fill="none" stroke="#006c49" stroke-width="1.5" marker-end="url(#arr-g)"/>
+            <path d="M240 185 C 222 178, 210 165, 200 130" fill="none" stroke="#006c49" stroke-width="1.5" marker-end="url(#arr-g)"/>
+
+            <!-- Loop labels -->
+            <text x="320" y="22" text-anchor="middle" fill="#091426" font-size="11" letter-spacing="0.12em">REALIZE →</text>
+            <text x="320" y="232" text-anchor="middle" fill="#006c49" font-size="11" letter-spacing="0.12em">← DETECT DRIFT</text>
+          </g>
+        </svg>
+        <figcaption class="caption">A k8s-style reconciliation loop, but the desired state is written in English.</figcaption>
+      </figure>
+
+      <p>
+        There are two distinct artifacts:<br>
+        the manifest and its implementation. Humans only read, reason about or change the manifest.<br>
+        Implementation is only touched by the reconciliation loop.
+      </p>
+      <p>Then, the following things can happen:</p>
+      <ol>
+        <li>I want to extend system behavior (add another button, another API endpoint, another CLI command, etc.).</li>
+        <li>I observe unexpected, wanted system behavior.</li>
+        <li>I observe unexpected, unwanted system behavior (a bug).</li>
+      </ol>
+      <p>In all three cases, I can either manually or with the help of an agent edit the manifest, update the status of that part of the manifest, and run the reconciliation.</p>
+    </section>
+
+    <section id="composition">
+      <h2>Declaration allows composition allows complexity</h2>
+      <p>
+        Now we have composable, shareable and individually valid descriptions of software behavior.<br>
+        Using language instead of code, we can aim for a 10× compression factor for simple use cases.
+      </p>
+      <p>But we can also choose to be very precise when we need to be. We can give the agents constraints, we can provide them with implementations of algorithms, we can even tell them what programming language to use, or tell them what color the button should have.</p>
+      <p>
+        But we don't have to. And in most cases, for most software, it does not matter.<br>
+        This makes loading software systems into your head easier — you don't have to do mental gymnastics to reduce them to the significant part.<br>
+        Only the significant part is communicated; everything else is unstated, and does not have to be read or reasoned about.
+      </p>
+    </section>
+
+    <section id="example">
+      <h2>Example</h2>
+
+      <p>Manifest:</p>
+      <pre><code><span class="d">---</span>
+<span class="k">type</span>: <span class="s">mdd-slice</span>
+<span class="k">title</span>: <span class="s">Simple Snake</span>
+<span class="k">realizes</span>: <span class="s">./systemIntent.md</span>
+<span class="d">---</span>
+
+Simple snake game in plain html, css and js so that I can embedd it in my blog post.</code></pre>
+
+      <p>Run <code>/mdd-reconcile</code>:</p>
+
+      <pre><code><span class="d">---</span>
+<span class="k">type</span>: <span class="s">mdd-slice</span>
+<span class="k">title</span>: <span class="s">Simple Snake</span>
+<span class="k">realizes</span>: <span class="s">./systemIntent.md</span>
+<span class="k">status</span>:
+    <span class="k">implementation</span>:
+        <span class="k">status</span>: <span class="s">implemented</span>
+        <span class="k">evidence</span>:
+            - <span class="s">../simpleSnake.html</span>
+<span class="d">---</span>
+
+Simple snake game in plain html, css and js so that I can embedd it in my blog post.</code></pre>
+
+      <p>Implementation:</p>
+      <div class="embed">
+        <div class="embed-label">example/simpleSnake.html</div>
+        <iframe src="example/simpleSnake.html" height="420" title="Simple Snake game" loading="lazy"></iframe>
+      </div>
+
+      <p>User: <code>/mdd-change-intent I want it to be more shiny, to have obstacles and fruit and for the speed to increase with the length of the snake</code></p>
+
+      <p>resulting in</p>
+
+      <p>Manifest:</p>
+      <pre><code><span class="d">---</span>
+<span class="k">type</span>: <span class="s">mdd-slice</span>
+<span class="k">title</span>: <span class="s">Fancier Snake</span>
+<span class="k">realizes</span>: <span class="s">./systemIntent.md</span>
+<span class="d">---</span>
+
+Snake game in plain html, css and js that looks fancy, has obstacles and the speed increases as the snake grows.</code></pre>
+
+      <p>reconciled to →</p>
+
+      <pre><code><span class="k">status</span>:
+    <span class="k">implementation</span>:
+        <span class="k">status</span>: <span class="s">implemented</span>
+        <span class="k">evidence</span>:
+            - <span class="s">../fancierSnake.html</span></code></pre>
+
+      <div class="embed">
+        <div class="embed-label">example/fancierSnake.html</div>
+        <iframe src="example/fancierSnake.html" height="540" title="Fancier Snake game" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <section id="try-it">
+      <h2>Try it</h2>
+      <p>Manifest-driven development is implemented as a Claude, Cursor and Codex plugin <a href="https://github.com/jdemler/manifest-driven-development">here</a>.</p>
+    </section>
+  </article>
+</div>
+
+<script>
+  (function () {
+    const links = Array.from(document.querySelectorAll('.toc a'));
+    const sections = links
+      .map(a => document.querySelector(a.getAttribute('href')))
+      .filter(Boolean);
+    if (!sections.length) return;
+
+    const setActive = () => {
+      const y = window.scrollY + 140;
+      let idx = 0;
+      sections.forEach((s, i) => { if (s.offsetTop <= y) idx = i; });
+      links.forEach((a, i) => a.classList.toggle('active', i === idx));
+    };
+    setActive();
+    window.addEventListener('scroll', setActive, { passive: true });
+    window.addEventListener('resize', setActive);
+  })();
+</script>
+</body>
+</html>
